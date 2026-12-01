@@ -333,6 +333,9 @@ pihapps does not know how such a result is structured: the implementation's scri
 The functions are looked up on `window`, so the implementation must load the script that defines them, for example as
 a global resource.
 
+For a step-by-step guide with a worked example (Rwanda EMR's antimicrobial susceptibility) and screenshots, see
+[Custom lab result renderers and editors](lab-result-renderers-and-editors.md).
+
 ### Page interactions
 
 **labOrders.gsp** — On load, fetches `/config` for display options and populates filter dropdowns, then loads `/labOrder` with patient filter. Filter changes trigger a table reload. Discontinue action posts a DISCONTINUE order action to the core `/encounter` endpoint.
