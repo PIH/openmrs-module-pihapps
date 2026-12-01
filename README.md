@@ -50,6 +50,8 @@ Accessible by clicking the pencil icon on an order that has a specimen collectio
 
 Concepts listed in `pihapps.labs.multipleAnswerConcepts` support recording more than one result observation per order (e.g., a Stool Exam that produces several organism findings). For these concepts the entry form shows a dynamic list of input rows with add and remove controls. Entry order is preserved across saves via a numeric index appended to each obs's `formNamespaceAndPath`.
 
+Results that need their own widget, such as a culture's antimicrobial susceptibility recorded as an obs group, can be entered and shown by an implementation's JavaScript through the `labResults.resultEditors` and `labResults.resultRenderers` extension points. See [Custom lab result renderers and editors](docs/lab-result-renderers-and-editors.md).
+
 #### 6. Patient Lab Results
 
 **Page:** `pihapps/labs/patientLabResults`
