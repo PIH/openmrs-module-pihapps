@@ -1,6 +1,7 @@
-import { test, expect } from '../lib/fixtures';
-import { collectedOrders, flatten, uniqueLabId } from '../lib/rest';
-import { openLabId, openLabIdFromList, lrOrder, setLrStatus, saveLabId, lrErrors, fillResult, waitLabIdLoaded } from '../lib/pages';
+import { test, expect } from '../fixtures/test';
+import { skipTest } from '../features';
+import { collectedOrders, flatten, uniqueLabId } from '../rest';
+import { openLabId, openLabIdFromList, lrOrder, setLrStatus, saveLabId, lrErrors, fillResult, waitLabIdLoaded } from '../pages';
 
 // Validation "either": each instance runs at its own setting (SL and Haiti off, Rwanda on)
 
@@ -163,9 +164,10 @@ test.describe('B. Lab ID page', () => {
     }
   });
 
-  test('B6 – More than 100 orders', async ({ inst, rest, as, shot }) => {
-    test.skip(inst.key === 'rwanda', 'Environment: on the Rwanda copy one encounter with 101 orders keeps a database transaction ' +
-      'open for many minutes (billing of each order) and blocks every login meanwhile; tested on Sierra Leone and Haiti');
+  test('B6 – More than 100 orders', async ({ inst, rest, as, shot }, testInfo) => {
+    if (inst.knownIssues?.B6) {
+      skipTest(testInfo, inst.knownIssues.B6);
+    }
     test.setTimeout(400_000);
     const patient = await rest.createPatient();
     const care = await rest.careSetting(), orderer = await rest.orderer();

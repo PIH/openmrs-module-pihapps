@@ -1,11 +1,12 @@
-import { test, expect, withValidation } from '../lib/fixtures';
+import { test, expect, withValidation } from '../fixtures/test';
+import { skipTest } from '../features';
 import { Page } from '@playwright/test';
-import { Rest, Collected, collectedOrders, enterViaRest, validateViaRest, flatten, must } from '../lib/rest';
-import { Instance, Creds } from '../lib/instances';
+import { Rest, Collected, collectedOrders, enterViaRest, validateViaRest, flatten, must } from '../rest';
+import { Instance, Creds } from '../site';
 import {
   openLabId, lrOrder, setLrStatus, saveLabId, lrErrors, toasts, waitLabIdLoaded, recordToasts,
   openOrderList, filterOrderListOnPatient, openSingleForm, singleForm, singleStatus, singleStatusLabels, singleSave, fillResult, orderRow,
-} from '../lib/pages';
+} from '../pages';
 
 /** New patient with the tests collected and their results submitted for validation by the lab tech (REST). */
 async function submitted(rest: Rest, inst: Instance, tests: { uuid: string; value: string }[], prefix: string, user?: Creds): Promise<Collected> {
@@ -33,6 +34,13 @@ async function openValidateFromPatientRow(page: Page, patient: string) {
   await expect(action).toBeVisible();
   await Promise.all([page.waitForURL(/labResultsByLabId\.page.*mode=validate/), action.click()]);
   await waitLabIdLoaded(page);
+}
+
+// A user with the validate privilege that the specs created, whose language E1 sets (the harness user's is the site's own); where only the harness user can
+// validate, the second validator.
+function ownValidator(inst: Instance): Creds {
+  const own = [inst.users.validator, inst.users.validator2].find((u): u is Creds => !!u && u.username !== inst.users.admin.username);
+  return own ?? inst.users.validator;
 }
 
 test.describe('C–E. Validation on', () => {
@@ -288,7 +296,7 @@ test.describe('C–E. Validation on', () => {
 
   test('E1 – Whoever entered results cannot validate them', async ({ inst, rest, as, shot }) => {
     // A user with the validate privilege who enters results (Rwanda's lab tech has it; on Sierra Leone the validator)
-    const enterer = inst.techHasValidatePrivilege ? inst.users.tech : inst.users.validator;
+    const enterer = inst.techHasValidatePrivilege ? inst.users.tech : ownValidator(inst);
     const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: inst.numeric.normal }], 'E1', enterer);
     const order = c.orders[0];
     const page = await as(enterer);
@@ -299,19 +307,29 @@ test.describe('C–E. Validation on', () => {
     await shot(page, 'entered-by-me');
     const info = await rest.validationInfo([order.uuid], enterer);
     expect(info[order.uuid].canValidate).toBe(false);
-    const r = await rest.decide('VALIDATE', [order.uuid], enterer, undefined, { [order.uuid]: info[order.uuid].results });
+    expect(info[order.uuid].enteredByCurrentUser).toBe(true);
+    // The refusal is checked by its status and by the order it names, not by its words: the language is the user's, and the site's default is not always English
+    const decide = () => rest.decide('VALIDATE', [order.uuid], enterer, undefined, { [order.uuid]: info[order.uuid].results });
+    const r = await decide();
     expect(r.status).toBe(400);
-    expect(r.body.message).toBe('You entered or changed the results of order ' + order.orderNumber + ', so another user must validate them');
-    // Translated: the same request in a French session, where the site allows French
+    expect(r.body.message).toContain(order.orderNumber);
+    // Translated: the same refusal in English and in French differs (the site allows French; the user's language is a property of the user)
     const allowed: string[] = (await rest.get('session?v=custom:(allowedLocales)', enterer)).allowedLocales ?? [];
-    if (allowed.includes('fr')) {
-      must(await rest.call('POST', 'session', { locale: 'fr' }, enterer), 'French session');
-      const rFr = await rest.decide('VALIDATE', [order.uuid], enterer, undefined, { [order.uuid]: info[order.uuid].results });
-      await rest.call('POST', 'session', { locale: 'en' }, enterer);
-      expect(rFr.status).toBe(400);
-      expect(rFr.body.message).toContain(order.orderNumber);
-      expect(rFr.body.message, 'message translated in a French session').not.toBe(r.body.message);
-      test.info().annotations.push({ type: 'French message', description: rFr.body.message });
+    if (allowed.includes('fr') && allowed.includes('en')) {
+      const messages: Record<string, string> = {};
+      try {
+        for (const locale of ['en', 'fr']) {
+          await rest.setUserLocale(enterer, locale);
+          const rl = await decide();
+          expect(rl.status).toBe(400);
+          expect(rl.body.message).toContain(order.orderNumber);
+          messages[locale] = rl.body.message;
+        }
+      } finally {
+        await rest.setUserLocale(enterer, 'en');
+      }
+      expect(messages.fr, 'message translated in a French session').not.toBe(messages.en);
+      test.info().annotations.push({ type: 'French message', description: messages.fr });
     } else {
       test.info().annotations.push({ type: 'translation not checked', description: 'the site allows only ' + allowed.join(', ') });
     }
@@ -386,7 +404,7 @@ test.describe('C–E. Validation on', () => {
     expect(info[order.uuid].canValidate).toBe(false);
     const r = await rest.decide('VALIDATE', [order.uuid], inst.users.validator, undefined, { [order.uuid]: info[order.uuid].results });
     expect(r.status).toBe(400);
-    expect(r.body.message).toBe('The results of order ' + order.orderNumber + ' are not awaiting validation');
+    expect(r.body.message).toContain(order.orderNumber); // by the order it names, not by its words (the language is the user's)
     test.info().annotations.push({ type: 'not covered', description: 'The "revert to ordered" variant is not reachable from these pages in this build; not automated' });
   });
 
@@ -449,8 +467,10 @@ test.describe('C–E. Validation on', () => {
     expect((await resultObs(rest, c, inst.numeric.uuid))[0].uuid).toBe(after[0].uuid);
   });
 
-  test('E7 – Validation events need the validate privilege', async ({ inst, rest, as, shot }) => {
-    test.skip(!inst.users.noPriv, 'Environment: both Rwanda test users are System Developer, so there is no lab tech without the privilege');
+  test('E7 – Validation events need the validate privilege', async ({ inst, rest, as, shot }, testInfo) => {
+    if (!inst.users.noPriv) {
+      skipTest(testInfo, 'Environment: both Rwanda test users are System Developer, so there is no lab tech without the privilege');
+    }
     const noPriv = inst.users.noPriv!;
     const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: inst.numeric.normal }], 'E7');
     const order = c.orders[0];

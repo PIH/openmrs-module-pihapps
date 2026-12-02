@@ -1,9 +1,9 @@
-import { test, expect, withValidation } from '../lib/fixtures';
-import { collectedOrders, flatten } from '../lib/rest';
+import { test, expect, withValidation } from '../fixtures/test';
+import { collectedOrders, flatten } from '../rest';
 import {
   openOrderList, openSingleForm, singleStatus, singleStatusLabels, singleSave, singleForm, resultRow, fillResult,
   openLabId, lrOrder, setLrStatus, saveLabId, lrErrors,
-} from '../lib/pages';
+} from '../pages';
 import { Locator, Page } from '@playwright/test';
 
 /** Checks the flags of a numeric field for an abnormal, critical and invalid value, and that the row does not shift. */

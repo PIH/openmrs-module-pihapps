@@ -1,13 +1,14 @@
-import { test, expect, withValidation } from '../lib/fixtures';
+import { test, expect, withValidation } from '../fixtures/test';
+import { NO_BACTERIOLOGY, skipTest } from '../features';
 import { Page, Locator } from '@playwright/test';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
-import { Rest, Collected, collectedOrders, validateViaRest, flatten, must } from '../lib/rest';
-import { Instance } from '../lib/instances';
+import { Rest, Collected, collectedOrders, validateViaRest, flatten, must } from '../rest';
+import { Instance } from '../site';
 import {
   openLabId, lrOrder, setLrStatus, saveLabId, resultRow, fillResult, recordToasts, toasts,
   openOrderList, filterOrderListOnPatient, openSingleForm, singleForm, singleSave,
-} from '../lib/pages';
+} from '../pages';
 
 // Rwanda's bacteriology concepts (distro rwandaemr-content concepts/bacteriology.csv) on the Rwanda copy
 const B = {
@@ -68,8 +69,10 @@ function examGroup(tree: any[], order: string) {
 }
 
 test.describe('F. Culture / antimicrobial susceptibility (Rwanda)', () => {
-  test.beforeEach(async ({ inst }) => {
-    test.skip(!inst.hasBacteriology, 'Rwanda only: the bacteriology editor and renderer are registered by rwandaemr and the distro');
+  test.beforeEach(async ({ inst }, testInfo) => {
+    if (!inst.hasBacteriology) {
+      skipTest(testInfo, NO_BACTERIOLOGY);
+    }
   });
 
   test('F1 – Exam layout', async ({ inst, rest, as, shot }) => {
@@ -369,7 +372,7 @@ test.describe('F. Culture / antimicrobial susceptibility (Rwanda)', () => {
 });
 
 test.describe('F. Culture with validation off (Rwanda)', () => {
-  withValidation(false, { skip: ['sierra-leone', 'haiti'], reason: 'Rwanda only: bacteriology' });
+  withValidation(false, { requires: { feature: 'resultEditors', reason: NO_BACTERIOLOGY } });
 
   test('F3 – Enter susceptibility (validation off)', async ({ inst, rest, as, shot }) => {
     const c = await cultureOrder(rest, 'F3OFF');

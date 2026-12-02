@@ -1,6 +1,7 @@
-import { test, expect } from '../lib/fixtures';
-import { collectedOrders, enterViaRest, must } from '../lib/rest';
-import { openOrderList, filterOrderListOnPatient } from '../lib/pages';
+import { test, expect } from '../fixtures/test';
+import { NO_RWANDA_LIST_ACTIONS, skipTest } from '../features';
+import { collectedOrders, enterViaRest, must } from '../rest';
+import { openOrderList, filterOrderListOnPatient } from '../pages';
 import { Page } from '@playwright/test';
 
 async function patientRows(page: Page, patient: string, statuses: string[]) {
@@ -11,8 +12,10 @@ async function patientRows(page: Page, patient: string, statuses: string[]) {
 }
 
 test.describe('G. Rwanda site configuration', () => {
-  test.beforeEach(async ({ inst }) => {
-    test.skip(inst.key !== 'rwanda', 'Rwanda configuration (rwandaemr-content / Butaro lab order list actions)');
+  test.beforeEach(async ({ inst }, testInfo) => {
+    if (!inst.hasRwandaListActions) {
+      skipTest(testInfo, NO_RWANDA_LIST_ACTIONS);
+    }
   });
 
   test('G1 – Lab order list actions', async ({ inst, rest, as, shot }) => {
@@ -39,7 +42,7 @@ test.describe('G. Rwanda site configuration', () => {
       await expect(enterAction(collected.patient.uuid)).toHaveClass(/fa-clipboard-list/);
       await expect(enterAction(collected.patient.uuid)).toHaveAttribute('title', 'Enter results by Lab ID');
     } else {
-      await expect(enterAction(collected.patient.uuid), 'action removed from the configuration (LABID_ACTION=off)').toHaveCount(0);
+      await expect(enterAction(collected.patient.uuid), 'the "Enter results by Lab ID" action is not configured on this server').toHaveCount(0);
     }
     await expect(printAction(collected.patient.uuid)).toHaveClass(/fa-print/);
     await expect(validateAction(collected.patient.uuid)).toHaveCount(0);
@@ -69,8 +72,9 @@ test.describe('G. Rwanda site configuration', () => {
     }
   });
 
-  test('G2 – Results SMS waits for validation', async () => {
-    test.skip(true, 'Not browser-testable here: the results SMS (rbcmessaging) needs an SMS gateway, which the test copy does not have');
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructuring pattern as the first argument
+  test('G2 – Results SMS waits for validation', async ({}, testInfo) => {
+    skipTest(testInfo, 'Not browser-testable here: the results SMS (rbcmessaging) needs an SMS gateway, which the test copy does not have');
   });
 
   test('G3 – Orders completed outside pihapps', async ({ inst, rest }) => {

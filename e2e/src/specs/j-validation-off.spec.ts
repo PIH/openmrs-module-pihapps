@@ -1,6 +1,6 @@
-import { test, expect, withValidation } from '../lib/fixtures';
-import { collectedOrders, enterViaRest, must } from '../lib/rest';
-import { openOrderList, openSingleForm, singleStatusLabels, openLabId, orderRow } from '../lib/pages';
+import { test, expect, withValidation } from '../fixtures/test';
+import { collectedOrders, enterViaRest, must } from '../rest';
+import { openOrderList, openSingleForm, singleStatusLabels, openLabId, orderRow } from '../pages';
 
 test.describe('J. Validation off: nothing of validation shows', () => {
   withValidation(false);

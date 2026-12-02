@@ -1,1 +1,16 @@
-{ "compilerOptions": { "target": "ES2022", "module": "commonjs", "strict": true, "noImplicitAny": false, "esModuleInterop": true, "skipLibCheck": true, "types": ["node"] } }
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["ES2022", "DOM"],
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "lib/**/*.ts", "specs/**/*.ts", "*.ts"]
+}

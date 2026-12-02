@@ -1,5 +1,7 @@
 import { request, APIRequestContext, expect } from '@playwright/test';
-import { Creds, Instance } from './instances';
+import { generatePatientIdentifier } from '@pih/pihemr-e2e';
+import type { SiteSettings } from '@pih/pihemr-e2e/src/site';
+import { NO_STORAGE_STATE, type Creds, type Instance } from './site';
 
 export const basic = (c: Creds) => 'Basic ' + Buffer.from(c.username + ':' + c.password).toString('base64');
 
@@ -13,28 +15,35 @@ export interface RestResponse { status: number; body: any; }
 
 /** A REST client for one instance and user, Basic auth on every request. */
 export class Rest {
-  private contexts = new Map<string, APIRequestContext>();
   private cache: Record<string, string> = {};
-  constructor(public inst: Instance) {}
+  constructor(public inst: Instance, private site: SiteSettings) {}
 
-  private async ctx(user: Creds): Promise<APIRequestContext> {
-    let c = this.contexts.get(user.username);
-    if (!c) {
-      c = await request.newContext({ baseURL: this.inst.baseURL + '/ws/rest/v1/', extraHTTPHeaders: { Authorization: basic(user) } });
-      this.contexts.set(user.username, c);
-    }
-    return c;
+  // One context per call, none kept: a context holds the session cookie that its first call opens, and a call that sends a session cookie along with the
+  // Basic header is answered with the login page (200, nothing done) by a site such as zl-emr. Without a cookie the header alone is accepted.
+  private newContext(user: Creds): Promise<APIRequestContext> {
+    return request.newContext({ baseURL: this.inst.baseURL + '/ws/rest/v1/', extraHTTPHeaders: { Authorization: basic(user) }, storageState: NO_STORAGE_STATE });
   }
 
-  async dispose() { for (const c of this.contexts.values()) await c.dispose(); this.contexts.clear(); }
+  async dispose() { /* nothing is kept between calls */ }
 
   async call(method: 'GET' | 'POST' | 'DELETE', path: string, body?: any, user: Creds = this.inst.users.admin): Promise<RestResponse> {
-    const c = await this.ctx(user);
-    const r = await c.fetch(path, { method, data: body, headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined });
-    const text = await r.text();
+    const c = await this.newContext(user);
+    let status: number;
+    let text: string;
+    try {
+      const r = await c.fetch(path, { method, data: body, headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined });
+      status = r.status();
+      text = await r.text();
+    } finally {
+      await c.dispose();
+    }
     let parsed: any = text;
     try { parsed = text ? JSON.parse(text) : null; } catch { /* keep text */ }
-    return { status: r.status(), body: parsed };
+    // A call that is sent to the login page is answered with that page and a 200: it did not run
+    if (typeof parsed === 'string' && /^\s*<!DOCTYPE html|^\s*<html/i.test(parsed)) {
+      return { status: 401, body: 'The server answered with a web page (the login page?) instead of JSON, for ' + method + ' ' + path };
+    }
+    return { status, body: parsed };
   }
 
   async get(path: string, user?: Creds) { const r = await this.call('GET', path, undefined, user); return must(r, 'GET ' + path); }
@@ -51,25 +60,26 @@ export class Rest {
     return this.cache.care;
   }
 
+  // The provider of the harness user, found by user (not by name: its name is whatever the site gave it).
   async orderer(): Promise<string> {
     if (this.inst.orderer) return this.inst.orderer;
     if (!this.cache.orderer) {
-      const admin = (await this.get('user?username=admin&v=custom:(uuid,person:(uuid))')).results[0]
-        ?? (await this.get('session?v=custom:(user:(uuid,person:(uuid)))')).user;
-      const ps = (await this.get('provider?v=custom:(uuid,person:(uuid))&q=admin')).results;
-      const mine = ps.find((p: any) => p.person?.uuid === admin.person.uuid);
-      if (!mine) throw new Error('No provider for admin on ' + this.inst.key);
+      const user = (await this.get('session?v=custom:(user:(uuid))')).user;
+      const mine = (await this.get('provider?user=' + user.uuid + '&v=custom:(uuid,retired)')).results.find((p: any) => !p.retired);
+      if (!mine) throw new Error('No provider for the harness user on ' + this.inst.baseURL);
       this.cache.orderer = mine.uuid;
     }
     return this.cache.orderer;
   }
 
+  // The identifier comes from the site's idgen identifier source; a server that does not issue one fails the test (pihemr's generatePatientIdentifier).
   async newIdentifier(): Promise<string> {
-    if (this.inst.identifierSource) {
-      const r = await this.post('idgen/identifiersource/' + this.inst.identifierSource + '/identifier', {});
-      return r.identifier;
+    const c = await this.newContext(this.inst.users.admin);
+    try {
+      return await generatePatientIdentifier(c, this.site);
+    } finally {
+      await c.dispose();
     }
-    return 'E2E' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 1000);
   }
 
   async createPatient(givenName = 'Etoe'): Promise<Patient> {
@@ -84,7 +94,7 @@ export class Rest {
       if (r.status < 300) return { uuid: r.body.uuid, identifier, name: givenName + ' ' + familyName };
       if (!/identifier|check digit|invalid/i.test(JSON.stringify(r.body))) must(r, 'create patient');
     }
-    throw new Error('Unable to create a patient on ' + this.inst.key);
+    throw new Error('Unable to create a patient on ' + this.inst.baseURL);
   }
 
   /** Places the tests in one order encounter, ordered `hours` ago. */
@@ -180,10 +190,21 @@ export class Rest {
     return this.post('systemsetting', { property: name, value });
   }
 
+  /** Sets the language the server answers a test user in (its `defaultLocale` property), for the specs that check a message in two languages. */
+  async setUserLocale(user: Creds, locale: string) {
+    const found = (await this.get('user?username=' + encodeURIComponent(user.username) + '&v=custom:(uuid,username,userProperties)')).results.find((x: any) => x.username === user.username);
+    if (!found) {
+      throw new Error('No user ' + user.username + ' on ' + this.inst.baseURL);
+    }
+    if (found.userProperties?.defaultLocale !== locale) {
+      await this.post('user/' + found.uuid, { userProperties: { ...found.userProperties, defaultLocale: locale } });
+    }
+  }
+
   async setValidation(on: boolean) {
     await this.setGp('pihapps.labs.requireResultValidation', String(on));
     const cfg = await this.get('pihapps/config?v=custom:(labOrderConfig:(requireResultValidation))');
-    expect(cfg.labOrderConfig.requireResultValidation, 'requireResultValidation on ' + this.inst.key).toBe(on);
+    expect(cfg.labOrderConfig.requireResultValidation, 'requireResultValidation on ' + this.inst.baseURL).toBe(on);
   }
 }
 

@@ -1,23 +1,32 @@
 import { defineConfig } from '@playwright/test';
-import { selectedSites } from './lib/instances';
+import type { PihemrWorkerOptions } from '@pih/pihemr-e2e/src/site';
+import { getLabSite, getSite } from './lib/instances';
+import type { PihappsWorkerOptions } from './src/site';
 
-// One project per site in E2E_SITES (default: all). See README.md.
-export default defineConfig({
+// For running the specs from the pihapps module itself, against the server and site in .env (see README.md, "Running"). A distribution runs them from
+// its own suite (specs/shared/pihapps.spec.ts, see README.md, "Running from a distribution") and does not use this config.
+
+// A slow server needs longer timeouts: E2E_TIMEOUT_FACTOR multiplies the test and expect timeouts.
+const factor = Number(process.env.E2E_TIMEOUT_FACTOR ?? 1);
+
+export default defineConfig<{}, PihemrWorkerOptions & PihappsWorkerOptions>({
   testDir: './specs',
-  timeout: 240_000,
-  expect: { timeout: 15_000 },
-  fullyParallel: false,
-  workers: 1,               // the tests share the instance (and the validation setting)
+  timeout: 240_000 * factor,
+  expect: { timeout: 15_000 * factor },
+  // The specs share one setting of the server (pihapps.labs.requireResultValidation): includeSpecs() keeps them in order in one worker
+  fullyParallel: true,
+  workers: 1,
   retries: 0,
   reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],
-  globalSetup: './lib/global-setup.ts',
-  globalTeardown: './lib/global-teardown.ts',
   use: {
+    // Read when a worker first needs them, so a missing setting fails the test with a message, and listing the tests needs no .env
+    siteConfig: { getSite },
+    pihappsConfig: { getLabSite },
     trace: 'on',
     screenshot: 'on',
     video: 'retain-on-failure',
-    actionTimeout: 20_000,
-    navigationTimeout: 60_000,
+    actionTimeout: 20_000 * factor,
+    navigationTimeout: 60_000 * factor,
   },
-  projects: selectedSites().map(i => ({ name: i.key, use: { baseURL: i.baseURL + '/' } })),
+  projects: [{ name: 'chromium' }],
 });

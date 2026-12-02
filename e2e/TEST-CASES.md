@@ -2,7 +2,9 @@
 
 Test cases written for RWA-1089 (PIH/openmrs-module-pihapps#66, PIH/openmrs-module-rwandaemr#42,
 PIH/openmrs-distro-rwandaemr#42). The specs in `specs/` implement them; each test is named after its case id.
-They also serve as manual test cases.
+They also serve as manual test cases. The **Sites** line says where a case is meant to run; the specs do not read it:
+each one asks the server what it has (the Lab ID action, the bacteriology editor, ...) and skips, saying why, when the
+server lacks it (see `README.md`, "What applies to a site").
 
 Each case gives: **Id**, **Sites** (SL = a pihemr-based site, Sierra Leone, also standing in for Haiti; RW = Rwanda
 with rwandaemr and the distro), **Validation** (off, on, or either: the global property
@@ -12,7 +14,8 @@ with rwandaemr and the distro), **Validation** (off, on, or either: the global p
 
 - **Lab tech**: has Add Encounters and Edit Orders (enters results). **Validator**: also has
   `Task: pihapps.labs.validateResults` and Edit Orders. **Clinician**: views results only.
-  The users the specs use for each role are set per site in `lib/instances.ts`.
+  The users the specs use for each role are set per site (`lib/instances.ts` for runs from this module, a distribution's
+  `core/lab-site.ts` for its own).
 - **Collected order**: an order whose specimen was collected (specimen collection encounter with a Lab ID). Orders
   collected together share a Lab ID.
 - **Lab ID page**: `labResultsByLabId.page`, opened from the lab order list ("Enter results by Lab ID" patient action,
