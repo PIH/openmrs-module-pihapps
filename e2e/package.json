@@ -1,0 +1,29 @@
+{
+  "name": "@pih/pihapps-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Playwright e2e specs for the pihapps lab features, run from the module or included in a distribution's suite (zl-emr, pihsl-emr, ...)",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "playwright test",
+    "report": "playwright show-report",
+    "typecheck": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@pih/pihemr-e2e": "*",
+    "@playwright/test": "^1.53.2"
+  },
+  "devDependencies": {
+    "@pih/pihemr-e2e": "latest",
+    "@playwright/test": "1.64.1",
+    "@types/node": "^22.0.0",
+    "dotenv": "^16.0.3",
+    "typescript": "^5.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PIH/openmrs-module-pihapps.git",
+    "directory": "e2e"
+  }
+}
