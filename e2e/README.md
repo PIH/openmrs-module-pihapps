@@ -139,7 +139,7 @@ The specs ask the server whether the action is configured, so they follow the ch
 
 In the distribution's `e2e/` (zl-emr and pihsl-emr do this):
 
-1. Depend on the package (`"@pih/pihapps-e2e": "file:<path to this module's e2e>"` until it is published) and map
+1. Depend on the package (`"@pih/pihapps-e2e": "^1.2.0-pre.1"`, or `"file:<path to this module's e2e>"` to use a checkout, see "Publishing") and map
    pihemr's package to the distribution's own copy in `tsconfig.json` `paths`, next to `@playwright/test`:
    `"@pih/pihemr-e2e": ["./node_modules/@pih/pihemr-e2e"]` and `"@pih/pihemr-e2e/*": ["./node_modules/@pih/pihemr-e2e/*"]`.
 2. In `playwright.config.ts` add `PihappsWorkerOptions` to the config's type. The distribution's own `siteConfig: { getSite }` (server,
@@ -154,6 +154,34 @@ In the distribution's `e2e/` (zl-emr and pihsl-emr do this):
 
 Run only the lab specs with `npx playwright test specs/shared/pihapps.spec.ts`. The harness user of the distribution's
 `.env` creates the test users, so it has to be able to give them their roles (a superuser can).
+
+## Publishing
+
+`@pih/pihapps-e2e` is published to npm by `.github/workflows/publish-e2e.yml` (in the module's root). The package is **compiled**: Playwright does not compile
+TypeScript that is under `node_modules`, so a package that holds `.ts` would not load there. `npm run build` writes it to `dist/`:
+
+| In the published package | What |
+|---|---|
+| `src/**/*.js`, `*.d.ts` | The compiled code, laid out like `src/` here, so `@pih/pihapps-e2e/src/include-specs` keeps working with the distributions' `moduleResolution: node`. The specs are `src/specs/*.spec.js`; `includeSpecs()` takes either form. |
+| `source/**/*.ts` | The original sources. The source maps point here, so that a click on a test in the VS Code extension opens its `.ts` file. |
+| `package.json`, `README.md` | Written by `scripts/make-dist-package.mjs` (the version is `PIHAPPS_E2E_VERSION`, else the one in this directory's `package.json`, which stays `0.0.0`). |
+
+When it publishes:
+
+- **A push to `main` that changes `e2e/`:** `<module version>-pre.<run number>` (for example `1.2.0-pre.42`), under the npm tag `latest`: the builds are rolling, so there is no separate `next`.
+- **A module release** ("Release" finished): the version of the newest `pihapps-X.Y.Z` tag, under `latest`.
+- **By hand** (Actions → *Publish e2e package* → Run workflow): the tag you give, as a release. A version that is already on npm is skipped.
+
+A range of pre-releases only matches the module version it names, so a distribution raises its range when the module moves to the next version (e.g. `1.3.0-pre.1`).
+
+**Once, before the workflow can publish** (it uses npm trusted publishing, so no token is stored):
+
+1. Someone with rights on the `@pih` scope publishes a first version by hand, because npmjs.com offers a trusted publisher only for a package that exists:
+   `PIHAPPS_E2E_VERSION=1.2.0-pre.1 npm run build`, then `npm publish ./dist --access public` from this directory (after `npm login`).
+2. On npmjs.com, *@pih/pihapps-e2e → Settings → Trusted publisher*: GitHub Actions, organization `PIH`, repository `openmrs-module-pihapps`, workflow `publish-e2e.yml`.
+
+To try the compiled package before publishing: `npm run build`, `npm pack ./dist`, and install the `.tgz` in a copy of a distribution's `e2e/` (not `npm pack dist`, which means
+the package named "dist" on npm).
 
 ## Results
 

@@ -8,7 +8,8 @@
   "scripts": {
     "test": "playwright test",
     "report": "playwright show-report",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/make-dist-package.mjs"
   },
   "peerDependencies": {
     "@pih/pihemr-e2e": "*",
