@@ -1,5 +1,5 @@
-// Everything a config repo needs to *describe its site* to the pihapps specs, from `playwright.config.ts` and the modules the config imports
-// (core/lab-site.ts): the types.
+// What the lab specs read about the server they run against, and the users they run as. None of it is configured: `discoverLabSite()` (discover.ts) reads the
+// metadata from the server (the pihapps configuration, the concepts' reference ranges), and the test users are the same on every server (`TEST_USERS`).
 //
 // Like pihemr's `site.ts`, this entry loads no Playwright code and has to stay that way: `import type` is erased, so types may come from anywhere,
 // but a runtime import of `@playwright/test` here would fail in a config repo before its `tsconfig` option has taken effect.
@@ -10,54 +10,49 @@ export interface Creds {
   password: string;
 }
 
-// A test user that the harness creates (with a provider) when it does not exist.
-export interface TestUser extends Creds {
-  roles: string[];
-}
+// The users the specs log in as, the same on every server: `ensureUsers` (fixtures/test.ts) creates them when missing, and gives them roles made of the
+// server's own privileges. `tech` and `clinician` have every privilege except the one that validates results; `validator` and `validator2` have that
+// one too (two of them, for the stale page cases).
+export const TEST_PASSWORD = 'E2eTest123';
+export const TEST_USERS = {
+  tech: { username: 'e2e_labtech', password: TEST_PASSWORD },
+  validator: { username: 'e2e_validator', password: TEST_PASSWORD },
+  validator2: { username: 'e2e_validator2', password: TEST_PASSWORD },
+} satisfies Record<string, Creds>;
 
+// A numeric test the specs enter results for, with values chosen from its reference range (for the patients the specs create: the range can depend on
+// sex and age).
 export interface NumericTest {
   uuid: string;
-  name: RegExp; // as shown on the pages
+  // Values inside the normal range, all different and with decimals, so that a value is not mistaken for another text on a page. `normal` is the first.
+  values: string[];
   normal: string;
-  abnormal: string;
-  critical: string;
-  invalid: string;
+  abnormal: string; // above the normal range, below the critical and absolute limits
+  critical: string; // below the critical limit, above the absolute minimum
+  invalid: string; // below the absolute minimum
   minimum: string; // the absolute minimum, as shown in "Minimum allowed value: X"
 }
 
-// A user of a role: its credentials, or 'admin' for the harness user itself (the user of `SiteSettings.api`), for a site where only admin
-// has the privilege.
-export type RoleUser = Creds | 'admin';
-
-// What the lab specs need to know about a site beyond what pihemr's `SiteSettings` already says (the server and its credentials, the identifier
-// the patients get, the session location). It is all data. Whether the site has a feature (the "Enter results by Lab ID" action, the bacteriology
-// editor) is not here: the specs ask the server (features.ts).
+// What the lab specs need to know about a server beyond what pihemr's `SiteSettings` says (the server and its credentials, the identifier the patients get,
+// the session location). Whether the server has a feature (the "Enter results by Lab ID" action, the bacteriology editor) is not here: the specs ask the
+// server (features.ts).
 export interface LabSiteSettings {
-  // What the site runs for `pihapps.labs.requireResultValidation`; restored after every test that changes it.
+  // What the server has for `pihapps.labs.requireResultValidation` when the run starts; restored after every test that changes it.
   validationDefault: boolean;
-  // Users the harness creates when missing (password and roles); see `users` for what each does.
-  testUsers: TestUser[];
-  users: {
-    tech: RoleUser; // enters results
-    validator: RoleUser; // validates
-    validator2?: RoleUser; // a second user able to validate (the stale page cases)
-    clinician: RoleUser; // views results
-    noPriv?: RoleUser; // a lab tech without the validate privilege (E7)
-  };
-  techHasValidatePrivilege: boolean;
   orderEncounterType: string;
   orderEncounterRole: string;
   specimenEncounterType: string;
-  careSetting?: string; // looked up (Outpatient) when absent
+  careSetting: string;
   orderType: string;
-  orderer?: string; // provider uuid; looked up for admin when absent
   labIdConcept: string;
   orderNumberConcept: string;
   numeric: NumericTest; // a numeric test with normal/critical/absolute ranges
-  numeric2: { uuid: string; name: RegExp; normal: string }; // another numeric test in the same category
-  panel: { uuid: string; name: RegExp; members: { uuid: string; value: string; value2: string }[] };
-  panelMemberAlone: string; // a member of the panel that can be ordered on its own (A5)
-  // Cases the site cannot run, by case id (`B6`), with the reason, which the skipped test prints.
+  numeric2: { uuid: string; normal: string }; // another numeric test in the same category (the Lab ID page then offers "Mark all")
+  // A panel of two or more numeric tests that can be ordered on their own: `members[1]` is the one `panelMemberAlone` names.
+  panel: { uuid: string; members: { uuid: string; value: string; value2: string }[] };
+  panelMemberAlone: string; // a member of the panel that is ordered on its own as well (A5)
+  panelMemberAloneValue: string; // a normal value of that member, different from its two values in the panel
+  // Cases not to run, by case id (`B6`), with the reason, which the skipped test prints. From E2E_SKIP (see README.md).
   knownIssues?: Record<string, string>;
 }
 
@@ -73,21 +68,19 @@ export interface LabFeatures {
   rwandaListActions: boolean;
 }
 
-// What a spec reads as `inst`: the lab settings with the users resolved, the site's settings (server, session location, identifier) and what the
-// server has.
-export interface Instance extends Omit<LabSiteSettings, 'users'> {
+// What a spec reads as `inst`: the lab settings, the site's settings (server, session location, identifier), the users and what the server has.
+export interface Instance extends LabSiteSettings {
   baseURL: string;
   sessionLocation: string;
   orderLocation: string; // where orders are placed: the session location
   identifierType: string;
   identifierSource: string;
   users: {
-    admin: Creds;
-    tech: Creds;
+    admin: Creds; // the harness user
+    tech: Creds; // enters results; cannot validate
     validator: Creds;
-    validator2?: Creds;
-    clinician: Creds;
-    noPriv?: Creds;
+    validator2: Creds;
+    clinician: Creds; // views results; the same user as `tech`
   };
   hasLabIdAction: boolean;
   hasBacteriology: boolean;
@@ -96,16 +89,13 @@ export interface Instance extends Omit<LabSiteSettings, 'users'> {
 
 export interface PihappsWorkerOptions {
   pihappsConfig: {
-    // Returns the lab settings of the site under test. Called once per worker, when a test first needs them (not when the config loads), so a
-    // missing setting fails the test with a message and `playwright test --list` needs none.
-    getLabSite: () => LabSiteSettings;
+    // Describe the site by asking the server (discoverSite() in discover.ts: the server and harness user from the environment, the identifier and session
+    // location from the server) instead of pihemr's `siteConfig: { getSite }`. For running the specs from the pihapps module itself.
+    discoverSite?: boolean;
   };
 }
 
 export function buildInstance(site: SiteSettings, lab: LabSiteSettings, features: LabFeatures): Instance {
-  const admin: Creds = { username: site.api.username, password: site.api.password };
-  const resolve = (user: RoleUser): Creds => (user === 'admin' ? admin : user);
-  const resolveOptional = (user: RoleUser | undefined): Creds | undefined => (user ? resolve(user) : undefined);
   return {
     ...lab,
     baseURL: site.api.baseUrl,
@@ -114,12 +104,11 @@ export function buildInstance(site: SiteSettings, lab: LabSiteSettings, features
     identifierType: site.patientIdentifier.typeUuid,
     identifierSource: site.patientIdentifier.sourceUuid,
     users: {
-      admin,
-      tech: resolve(lab.users.tech),
-      validator: resolve(lab.users.validator),
-      validator2: resolveOptional(lab.users.validator2),
-      clinician: resolve(lab.users.clinician),
-      noPriv: resolveOptional(lab.users.noPriv),
+      admin: { username: site.api.username, password: site.api.password },
+      tech: TEST_USERS.tech,
+      validator: TEST_USERS.validator,
+      validator2: TEST_USERS.validator2,
+      clinician: TEST_USERS.tech,
     },
     hasLabIdAction: features.labIdAction,
     hasBacteriology: features.resultEditors,

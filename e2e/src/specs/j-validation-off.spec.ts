@@ -9,7 +9,7 @@ test.describe('J. Validation off: nothing of validation shows', () => {
     // An order returned for correction while validation was on, and an order completed with validation off
     await rest.setValidation(true);
     const returned = await collectedOrders(rest, [inst.numeric.uuid], 'J1R');
-    await enterViaRest(rest, returned.specimen, [{ order: returned.orders[0].uuid, concept: inst.numeric.uuid, value: '11.1' }]);
+    await enterViaRest(rest, returned.specimen, [{ order: returned.orders[0].uuid, concept: inst.numeric.uuid, value: inst.numeric.values[1] }]);
     must(await rest.decide('RETURN', [returned.orders[0].uuid], inst.users.admin, 'Re-check'), 'return');
     await rest.setValidation(false);
     const done = await collectedOrders(rest, [inst.numeric2.uuid], 'J1C');
@@ -48,7 +48,7 @@ test.describe('J. Validation off: nothing of validation shows', () => {
     await expect(page.locator('.lr-status-cell button[data-value="COMPLETED"]').first()).toHaveText('Completed');
 
     // The patient lab results page shows all results, the preliminary one left from validation too
-    for (const [c, value] of [[returned, '11.1'], [done, inst.numeric2.normal]] as const) {
+    for (const [c, value] of [[returned, inst.numeric.values[1]], [done, inst.numeric2.normal]] as const) {
       await page.goto('pihapps/labs/patientLabResults.page?patient=' + c.patient.uuid);
       await expect(page.locator('#results-table')).toContainText(value);
     }

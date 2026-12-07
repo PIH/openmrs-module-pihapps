@@ -13,20 +13,22 @@ export interface Patient { uuid: string; identifier: string; name: string; }
 
 export interface RestResponse { status: number; body: any; }
 
-/** A REST client for one instance and user, Basic auth on every request. */
-export class Rest {
-  private cache: Record<string, string> = {};
-  constructor(public inst: Instance, private site: SiteSettings) {}
+/**
+ * A REST client for one server, Basic auth on every request, as the harness user unless a call names another. Used to discover what the server has
+ * (discover.ts) before there is an `Instance`; `Rest` adds what the specs need.
+ */
+export class RestClient {
+  constructor(protected baseURL: string, protected admin: Creds, protected site: SiteSettings) {}
 
   // One context per call, none kept: a context holds the session cookie that its first call opens, and a call that sends a session cookie along with the
   // Basic header is answered with the login page (200, nothing done) by a site such as zl-emr. Without a cookie the header alone is accepted.
-  private newContext(user: Creds): Promise<APIRequestContext> {
-    return request.newContext({ baseURL: this.inst.baseURL + '/ws/rest/v1/', extraHTTPHeaders: { Authorization: basic(user) }, storageState: NO_STORAGE_STATE });
+  protected newContext(user: Creds): Promise<APIRequestContext> {
+    return request.newContext({ baseURL: this.baseURL + '/ws/rest/v1/', extraHTTPHeaders: { Authorization: basic(user) }, storageState: NO_STORAGE_STATE });
   }
 
   async dispose() { /* nothing is kept between calls */ }
 
-  async call(method: 'GET' | 'POST' | 'DELETE', path: string, body?: any, user: Creds = this.inst.users.admin): Promise<RestResponse> {
+  async call(method: 'GET' | 'POST' | 'DELETE', path: string, body?: any, user: Creds = this.admin): Promise<RestResponse> {
     const c = await this.newContext(user);
     let status: number;
     let text: string;
@@ -49,32 +51,21 @@ export class Rest {
   async get(path: string, user?: Creds) { const r = await this.call('GET', path, undefined, user); return must(r, 'GET ' + path); }
   async post(path: string, body: any, user?: Creds) { const r = await this.call('POST', path, body, user); return must(r, 'POST ' + path); }
 
-  // ---- setup ----
-
-  async careSetting(): Promise<string> {
-    if (this.inst.careSetting) return this.inst.careSetting;
-    if (!this.cache.care) {
-      const cs = (await this.get('caresetting?v=custom:(uuid,display)')).results;
-      this.cache.care = (cs.find((c: any) => /OUTPATIENT/i.test(c.display)) ?? cs[0]).uuid;
+  /** Every result of a list resource, a page at a time: the server caps the page size (webservices.rest.maxResultsAbsolute). */
+  async getAll(path: string, user?: Creds): Promise<any[]> {
+    const all: any[] = [];
+    for (;;) {
+      const page = (await this.get(path + (path.includes('?') ? '&' : '?') + 'startIndex=' + all.length, user)).results as any[];
+      if (!page.length) {
+        return all;
+      }
+      all.push(...page);
     }
-    return this.cache.care;
-  }
-
-  // The provider of the harness user, found by user (not by name: its name is whatever the site gave it).
-  async orderer(): Promise<string> {
-    if (this.inst.orderer) return this.inst.orderer;
-    if (!this.cache.orderer) {
-      const user = (await this.get('session?v=custom:(user:(uuid))')).user;
-      const mine = (await this.get('provider?user=' + user.uuid + '&v=custom:(uuid,retired)')).results.find((p: any) => !p.retired);
-      if (!mine) throw new Error('No provider for the harness user on ' + this.inst.baseURL);
-      this.cache.orderer = mine.uuid;
-    }
-    return this.cache.orderer;
   }
 
   // The identifier comes from the site's idgen identifier source; a server that does not issue one fails the test (pihemr's generatePatientIdentifier).
   async newIdentifier(): Promise<string> {
-    const c = await this.newContext(this.inst.users.admin);
+    const c = await this.newContext(this.admin);
     try {
       return await generatePatientIdentifier(c, this.site);
     } finally {
@@ -89,17 +80,38 @@ export class Rest {
       const identifier = await this.newIdentifier();
       const r = await this.call('POST', 'patient', {
         person: { names: [{ givenName, familyName }], gender: 'F', birthdate: '1990-05-05' },
-        identifiers: [{ identifier, identifierType: this.inst.identifierType, location: this.inst.sessionLocation, preferred: true }],
+        identifiers: [{ identifier, identifierType: this.site.patientIdentifier.typeUuid, location: this.site.sessionLocationUuid, preferred: true }],
       });
       if (r.status < 300) return { uuid: r.body.uuid, identifier, name: givenName + ' ' + familyName };
       if (!/identifier|check digit|invalid/i.test(JSON.stringify(r.body))) must(r, 'create patient');
     }
-    throw new Error('Unable to create a patient on ' + this.inst.baseURL);
+    throw new Error('Unable to create a patient on ' + this.baseURL);
+  }
+}
+
+/** A REST client for one instance, with what the specs need. */
+export class Rest extends RestClient {
+  private cache: Record<string, string> = {};
+  constructor(public inst: Instance, site: SiteSettings) {
+    super(inst.baseURL, inst.users.admin, site);
+  }
+
+  // ---- setup ----
+
+  // The provider of the harness user, found by user (not by name: its name is whatever the site gave it).
+  async orderer(): Promise<string> {
+    if (!this.cache.orderer) {
+      const user = (await this.get('session?v=custom:(user:(uuid))')).user;
+      const mine = (await this.get('provider?user=' + user.uuid + '&v=custom:(uuid,retired)')).results.find((p: any) => !p.retired);
+      if (!mine) throw new Error('No provider for the harness user on ' + this.inst.baseURL);
+      this.cache.orderer = mine.uuid;
+    }
+    return this.cache.orderer;
   }
 
   /** Places the tests in one order encounter, ordered `hours` ago. */
   async placeOrders(patient: string, concepts: string[], opts: { hours?: number; urgency?: 'ROUTINE' | 'STAT' } = {}): Promise<PlacedOrder[]> {
-    const care = await this.careSetting();
+    const care = this.inst.careSetting;
     const orderer = await this.orderer();
     const enc = await this.post('encounter', {
       patient, encounterType: this.inst.orderEncounterType, location: this.inst.orderLocation,

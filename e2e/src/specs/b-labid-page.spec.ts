@@ -170,7 +170,7 @@ test.describe('B. Lab ID page', () => {
     }
     test.setTimeout(400_000);
     const patient = await rest.createPatient();
-    const care = await rest.careSetting(), orderer = await rest.orderer();
+    const care = inst.careSetting, orderer = await rest.orderer();
     const place = async (n: number) => {
       const enc = await rest.post('encounter', {
         patient: patient.uuid, encounterType: inst.orderEncounterType, location: inst.orderLocation,

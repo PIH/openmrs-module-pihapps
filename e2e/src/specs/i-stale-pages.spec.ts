@@ -1,5 +1,4 @@
 import { test, expect, withValidation } from '../fixtures/test';
-import { skipTest } from '../features';
 import { collectedOrders, enterViaRest, flatten } from '../rest';
 import { openLabId, lrOrder, saveLabId, lrErrors } from '../pages';
 
@@ -14,13 +13,10 @@ test.describe('I. Stale pages', () => {
     return c;
   };
 
-  test('I1 – Two validators, same order', async ({ inst, rest, as, shot }, testInfo) => {
-    if (!inst.users.validator2) {
-      skipTest(testInfo, 'Environment: only one user (admin) has the validate privilege on this instance');
-    }
+  test('I1 – Two validators, same order', async ({ inst, rest, as, shot }) => {
     const c = await setup(rest, inst, 'I1');
     const order = c.orders[0];
-    const a = await as(inst.users.validator), b = await as(inst.users.validator2!);
+    const a = await as(inst.users.validator), b = await as(inst.users.validator2);
     await openLabId(a, c.patient.uuid, 'validate');
     await openLabId(b, c.patient.uuid, 'validate');
     expect(await saveLabId(b)).toBe('reloaded');
@@ -31,13 +27,10 @@ test.describe('I. Stale pages', () => {
     expect((await rest.events(order.uuid)).filter(e => e.eventType === 'RESULTS_VALIDATED')).toHaveLength(1);
   });
 
-  test('I2 – Validate after another validator returned', async ({ inst, rest, as, shot }, testInfo) => {
-    if (!inst.users.validator2) {
-      skipTest(testInfo, 'Environment: only one user (admin) has the validate privilege on this instance');
-    }
+  test('I2 – Validate after another validator returned', async ({ inst, rest, as, shot }) => {
     const c = await setup(rest, inst, 'I2');
     const order = c.orders[0];
-    const a = await as(inst.users.validator), b = await as(inst.users.validator2!);
+    const a = await as(inst.users.validator), b = await as(inst.users.validator2);
     await openLabId(a, c.patient.uuid, 'validate');
     await openLabId(b, c.patient.uuid, 'validate');
     const block = lrOrder(b, order.orderNumber);

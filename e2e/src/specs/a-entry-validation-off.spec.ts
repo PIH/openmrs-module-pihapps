@@ -154,7 +154,7 @@ test.describe('A. Results entry, validation off', () => {
     const pBlock = lrOrder(page, panelOrder.orderNumber), aBlock = lrOrder(page, aloneOrder.orderNumber);
     await fillResult(pBlock, m1.uuid, m1.value);
     await fillResult(pBlock, m2.uuid, m2.value);
-    await fillResult(aBlock, inst.panelMemberAlone, inst.panelMemberAlone === m2.uuid ? '3.9' : '12');
+    await fillResult(aBlock, inst.panelMemberAlone, inst.panelMemberAloneValue);
     await setLrStatus(pBlock, 'COMPLETED');
     await setLrStatus(aBlock, 'COMPLETED');
     await shot(page, 'labid-panel-and-member-entered');
@@ -170,7 +170,7 @@ test.describe('A. Results entry, validation off', () => {
       const alone = tree.filter(o => o.concept.uuid === inst.panelMemberAlone && o.order?.uuid === aloneOrder.uuid);
       expect(alone, 'the separately ordered member is a top-level obs of its own order').toHaveLength(1);
       expect(groups[0].groupMembers.filter((g: any) => g.concept.uuid === inst.panelMemberAlone),
-        'the panel group holds only its own result of that concept').toHaveLength(inst.panelMemberAlone === m2.uuid ? 1 : 0);
+        'the panel group holds only its own result of that concept').toHaveLength(1);
       return { group: groups[0], alone: alone[0] };
     };
     const first = await check();

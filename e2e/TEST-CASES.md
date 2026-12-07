@@ -14,8 +14,7 @@ with rwandaemr and the distro), **Validation** (off, on, or either: the global p
 
 - **Lab tech**: has Add Encounters and Edit Orders (enters results). **Validator**: also has
   `Task: pihapps.labs.validateResults` and Edit Orders. **Clinician**: views results only.
-  The users the specs use for each role are set per site (`lib/instances.ts` for runs from this module, a distribution's
-  `core/lab-site.ts` for its own).
+  The specs use the same users on every server (`e2e/README.md`, "Users").
 - **Collected order**: an order whose specimen was collected (specimen collection encounter with a Lab ID). Orders
   collected together share a Lab ID.
 - **Lab ID page**: `labResultsByLabId.page`, opened from the lab order list ("Enter results by Lab ID" patient action,
@@ -41,11 +40,12 @@ with rwandaemr and the distro), **Validation** (off, on, or either: the global p
 - Expected: the value stays; nothing is cleared. (Fix: clicking the selected status used to clear the field.)
 
 **A3 – Abnormal, critical and invalid values** · SL, RW · either · Lab tech
-- Pre: a numeric test with a normal range, a critical limit and an absolute minimum of 0 (SL HGB: 11.5–17.8,
-  critical < 7, absolute ≥ 0).
-- Steps: on both the single order form and the Lab ID page, enter 25, then 5, then −1.
-- Expected: 25: orange border on the field, "⚠ Abnormal value" beside the normal range; 5: red border, "Critical
-  value" beside the range; −1: red border, "Minimum allowed value: 0" under the field, and Save refuses with "errors
+- Pre: a numeric test with a normal range, a critical limit and an absolute minimum (SL HGB: 11.5–17.8,
+  critical < 7, absolute ≥ 0). The spec chooses such a test on the server and computes the values below from its ranges.
+- Steps: on both the single order form and the Lab ID page, enter a value above the normal range (HGB: 25), then one
+  below the critical limit (5), then one below the absolute minimum (−1).
+- Expected: above normal: orange border on the field, "⚠ Abnormal value" beside the normal range; below critical: red border, "Critical
+  value" beside the range; below the minimum: red border, "Minimum allowed value: 0" under the field, and Save refuses with "errors
   with one or more fields". "Add comment" and the units stay in place in every case (no shifting of the row).
 
 **A4 – Result fields stay aligned** · SL, RW · either · Lab tech

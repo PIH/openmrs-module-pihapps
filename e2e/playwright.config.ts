@@ -1,9 +1,12 @@
 import { defineConfig } from '@playwright/test';
 import type { PihemrWorkerOptions } from '@pih/pihemr-e2e/src/site';
-import { getLabSite, getSite } from './lib/instances';
+import * as dotenv from 'dotenv';
+import * as path from 'path';
 import type { PihappsWorkerOptions } from './src/site';
 
-// For running the specs from the pihapps module itself, against the server and site in .env (see README.md, "Running"). A distribution runs them from
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+
+// For running the specs from the pihapps module itself, against the server in .env (see README.md, "Running"). A distribution runs them from
 // its own suite (specs/shared/pihapps.spec.ts, see README.md, "Running from a distribution") and does not use this config.
 
 // A slow server needs longer timeouts: E2E_TIMEOUT_FACTOR multiplies the test and expect timeouts.
@@ -19,9 +22,8 @@ export default defineConfig<{}, PihemrWorkerOptions & PihappsWorkerOptions>({
   retries: 0,
   reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],
   use: {
-    // Read when a worker first needs them, so a missing setting fails the test with a message, and listing the tests needs no .env
-    siteConfig: { getSite },
-    pihappsConfig: { getLabSite },
+    // The site is what the server at E2E_BASE_URL says (src/discover.ts), read when a worker first needs it: listing the tests needs no .env and no server
+    pihappsConfig: { discoverSite: true },
     trace: 'on',
     screenshot: 'on',
     video: 'retain-on-failure',

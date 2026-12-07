@@ -1,5 +1,4 @@
 import { test, expect, withValidation } from '../fixtures/test';
-import { skipTest } from '../features';
 import { Page } from '@playwright/test';
 import { Rest, Collected, collectedOrders, enterViaRest, validateViaRest, flatten, must } from '../rest';
 import { Instance, Creds } from '../site';
@@ -34,13 +33,6 @@ async function openValidateFromPatientRow(page: Page, patient: string) {
   await expect(action).toBeVisible();
   await Promise.all([page.waitForURL(/labResultsByLabId\.page.*mode=validate/), action.click()]);
   await waitLabIdLoaded(page);
-}
-
-// A user with the validate privilege that the specs created, whose language E1 sets (the harness user's is the site's own); where only the harness user can
-// validate, the second validator.
-function ownValidator(inst: Instance): Creds {
-  const own = [inst.users.validator, inst.users.validator2].find((u): u is Creds => !!u && u.username !== inst.users.admin.username);
-  return own ?? inst.users.validator;
 }
 
 test.describe('C–E. Validation on', () => {
@@ -97,12 +89,12 @@ test.describe('C–E. Validation on', () => {
   });
 
   test('C2 – Clinicians do not see results awaiting validation', async ({ inst, rest, as, shot }) => {
-    const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: '12.3' }], 'C2');
+    const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: inst.numeric.values[1] }], 'C2');
     const page = await as(inst.users.clinician);
     await page.goto('pihapps/labs/patientLabResults.page?patient=' + c.patient.uuid);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#results-table')).toBeVisible();
-    await expect(page.locator('#results-table')).not.toContainText('12.3');
+    await expect(page.locator('#results-table')).not.toContainText(inst.numeric.values[1]);
     await shot(page, 'patient-results-without-submitted');
     // What the results page and the trends chart ask for
     const shown = await rest.labResults(c.patient.uuid, ['FINAL', 'AMENDED']);
@@ -112,7 +104,7 @@ test.describe('C–E. Validation on', () => {
   });
 
   test('C3 – Correcting a result awaiting validation', async ({ inst, rest, as, shot }) => {
-    const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: '12.1' }], 'C3');
+    const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: inst.numeric.values[2] }], 'C3');
     const order = c.orders[0];
     const page = await as(inst.users.tech);
     await openOrderList(page, { labId: c.labId });
@@ -121,7 +113,7 @@ test.describe('C–E. Validation on', () => {
     expect(labels).toContain('Submit for validation');
     expect(labels).not.toContain('In progress');
     await expect(singleForm(page).locator('.fulfiller-status button.active')).toHaveText('Submit for validation');
-    await fillResult(singleForm(page), inst.numeric.uuid, '12.4');
+    await fillResult(singleForm(page), inst.numeric.uuid, inst.numeric.values[3]);
     await shot(page, 'single-form-correcting');
     expect(await singleSave(page)).toBe('closed');
     const o = await rest.labOrder(c.patient.uuid, order.uuid);
@@ -129,7 +121,7 @@ test.describe('C–E. Validation on', () => {
     expect(o.labResultValidation?.eventType).toBe('RESULTS_SUBMITTED');
     const obs = await resultObs(rest, c, inst.numeric.uuid);
     expect(obs).toHaveLength(1);
-    expect(obs[0].display).toContain('12.4');
+    expect(obs[0].display).toContain(inst.numeric.values[3]);
     expect(obs[0].status).toBe('PRELIMINARY');
     expect((await rest.events(order.uuid)).map(e => e.eventType), 'no second RESULTS_SUBMITTED').toEqual(['RESULTS_SUBMITTED']);
 
@@ -204,7 +196,7 @@ test.describe('C–E. Validation on', () => {
   });
 
   test('D3 – Returned results go back to the lab', async ({ inst, rest, as, shot }) => {
-    const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: '9.9' }], 'D3');
+    const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: inst.numeric.values[4] }], 'D3');
     const order = c.orders[0];
     must(await rest.decide('RETURN', [order.uuid], inst.users.validator, 'Please re-check'), 'return');
     const page = await as(inst.users.tech);
@@ -222,7 +214,7 @@ test.describe('C–E. Validation on', () => {
     await expect(block.locator('.lr-status-cell button.active')).toHaveAttribute('data-value', 'COMPLETED');
     await expect(block.locator('.lr-status-cell button[data-value="IN_PROGRESS"]'), 'In progress still offered').toHaveCount(1);
     await shot(page, 'labid-returned');
-    await block.locator('.result-value-field').first().fill('10.4');
+    await block.locator('.result-value-field').first().fill(inst.numeric.values[5]);
     expect(await saveLabId(page)).toBe('reloaded');
     const o = await rest.labOrder(c.patient.uuid, order.uuid);
     expect(o.labResultValidation.eventType).toBe('RESULTS_SUBMITTED');
@@ -295,8 +287,8 @@ test.describe('C–E. Validation on', () => {
   // ---------------- E. Separation of duties and state changes ----------------
 
   test('E1 – Whoever entered results cannot validate them', async ({ inst, rest, as, shot }) => {
-    // A user with the validate privilege who enters results (Rwanda's lab tech has it; on Sierra Leone the validator)
-    const enterer = inst.techHasValidatePrivilege ? inst.users.tech : ownValidator(inst);
+    // A user with the validate privilege who enters results
+    const enterer = inst.users.validator;
     const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: inst.numeric.normal }], 'E1', enterer);
     const order = c.orders[0];
     const page = await as(enterer);
@@ -418,7 +410,7 @@ test.describe('C–E. Validation on', () => {
     const tech = await as(inst.users.tech);
     await openOrderList(tech, { labId: c.labId });
     await openSingleForm(tech, order.uuid);
-    await fillResult(singleForm(tech), inst.numeric.uuid, inst.numeric2.normal === inst.numeric.normal ? '14' : String(Number(inst.numeric.normal) + 1));
+    await fillResult(singleForm(tech), inst.numeric.uuid, inst.numeric.values[1]);
     expect(await singleSave(tech)).toBe('closed');
 
     expect(await saveLabId(val)).toBe('errors');
@@ -467,11 +459,9 @@ test.describe('C–E. Validation on', () => {
     expect((await resultObs(rest, c, inst.numeric.uuid))[0].uuid).toBe(after[0].uuid);
   });
 
-  test('E7 – Validation events need the validate privilege', async ({ inst, rest, as, shot }, testInfo) => {
-    if (!inst.users.noPriv) {
-      skipTest(testInfo, 'Environment: both Rwanda test users are System Developer, so there is no lab tech without the privilege');
-    }
-    const noPriv = inst.users.noPriv!;
+  test('E7 – Validation events need the validate privilege', async ({ inst, rest, as, shot }) => {
+    // The lab tech has every privilege but the one that validates
+    const noPriv = inst.users.tech;
     const c = await submitted(rest, inst, [{ uuid: inst.numeric.uuid, value: inst.numeric.normal }], 'E7');
     const order = c.orders[0];
     const page = await as(noPriv);

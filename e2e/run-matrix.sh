@@ -3,14 +3,14 @@
 # (on), then with it removed (off). Validation on/off is switched by the specs themselves. The site's appframework
 # configuration is restored at the end. The specs ask the server whether the action is configured, so they follow the change.
 #
-# Usage: E2E_SITE=<site> E2E_APPFRAMEWORK_DIR=<dir> E2E_RESTART_CMD='<command>' ./run-matrix.sh [on|off ...]
+# Usage: E2E_APPFRAMEWORK_DIR=<dir> E2E_RESTART_CMD='<command>' ./run-matrix.sh [on|off ...]
 #   E2E_APPFRAMEWORK_DIR  the running server's openmrs_config/appframework directory (read at startup)
 #   E2E_RESTART_CMD       restarts that server, e.g. 'docker restart my-openmrs'
-#   E2E_SITE, E2E_BASE_URL, E2E_USER_ADMIN_USERNAME/PASSWORD as for the suite (from the environment or .env; default http://localhost:8080/openmrs)
+#   E2E_BASE_URL, E2E_USER_ADMIN_USERNAME/PASSWORD as for the suite (from the environment or .env; default http://localhost:8080/openmrs)
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-: "${E2E_SITE:?set E2E_SITE to the site (sierra-leone, haiti or rwanda)}" "${E2E_APPFRAMEWORK_DIR:?}" "${E2E_RESTART_CMD:?}"
+: "${E2E_APPFRAMEWORK_DIR:?}" "${E2E_RESTART_CMD:?}"
 URL="${E2E_BASE_URL:-http://localhost:8080/openmrs}"
 DIR="$E2E_APPFRAMEWORK_DIR"
 EXT="$DIR/e2e_labOrderListActions_extension.json"
