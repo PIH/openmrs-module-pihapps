@@ -39,7 +39,7 @@
 
         const locale = window.sessionContext?.locale ?? 'en';
         const sessionLocationUuid = '${sessionContext.sessionLocation.uuid}';
-        moment.locale(locale);
+        PihAppsDateUtils.setMomentLocale(moment, locale);
         const dateUtils = new PihAppsDateUtils(moment, pihAppsConfig.dateFormat, pihAppsConfig.dateTimeFormat);
 
         const id = "${id}";

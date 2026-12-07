@@ -37,7 +37,7 @@
         const parentElement = jq(selectorPrefix);
 
         const locale = window.sessionContext?.locale ?? 'en';
-        moment.locale(locale);
+        PihAppsDateUtils.setMomentLocale(moment, locale);
 
         const ordersWidgetsSection = parentElement.find(".orders-widgets");
         initializeSelectedOrders({ orders: orders, pihAppsConfig: pihAppsConfig, jqElement: ordersWidgetsSection});

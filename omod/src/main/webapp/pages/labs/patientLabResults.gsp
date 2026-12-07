@@ -24,7 +24,7 @@ ${ ui.includeFragment("coreapps", "patientHeader", [ patient: patient.patient ])
         { label: "${ ui.encodeJavaScript(ui.message("pihapps.labResults")) }" , link: '${ui.pageLink("pihapps", "labs/labPatientResults", ["patientId": patient.id])}'}
     ];
 
-    moment.locale(window.sessionContext?.locale ?? 'en');
+    PihAppsDateUtils.setMomentLocale(moment, window.sessionContext?.locale);
 
     const pagingDataTable = new PagingDataTable(jq);
 

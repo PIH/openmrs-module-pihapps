@@ -6,7 +6,7 @@
 %>
 <script type="text/javascript">
     function initializeSelectedOrders({ orders, selectedOrderUuids, readOnly, pihAppsConfig, jqElement }) {
-        moment.locale(window.sessionContext?.locale ?? 'en');
+        PihAppsDateUtils.setMomentLocale(moment, window.sessionContext?.locale);
         const dateUtils = new PihAppsDateUtils(moment, pihAppsConfig.dateFormat, pihAppsConfig.dateTimeFormat);
         jqElement.html("").toggleClass("orders-readonly", !!readOnly);
         if (orders && orders.length > 0) {
