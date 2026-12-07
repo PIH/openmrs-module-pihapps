@@ -78,7 +78,7 @@
         resetForm();
 
         const locale = window.sessionContext?.locale ?? 'en';
-        moment.locale(locale);
+        PihAppsDateUtils.setMomentLocale(moment, locale);
         const dateUtils = new PihAppsDateUtils(moment, pihAppsConfig.dateFormat, pihAppsConfig.dateTimeFormat);
 
         const obsRep = "uuid,concept:(uuid,datatype:(name)),value,valueCoded:(uuid,display),valueDatetime,valueText,valueNumeric,comment,formNamespaceAndPath,order:(uuid)"

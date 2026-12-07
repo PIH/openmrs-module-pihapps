@@ -141,7 +141,7 @@
         const resultEditors = PihAppsLabResultFields.getResultEditors(${ ui.toJson(resultEditorExtensions) });
         const resultRenderers = PihAppsLabResultFields.getResultRenderers(${ ui.toJson(resultRendererExtensions) });
         const locale = window.sessionContext?.locale ?? 'en';
-        moment.locale(locale);
+        PihAppsDateUtils.setMomentLocale(moment, locale);
 
         const messages = {
             estimated: '${ ui.encodeJavaScript(ui.message("pihapps.estimated")) }',

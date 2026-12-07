@@ -33,7 +33,7 @@
     const labOrderConfigRep = "(labTestOrderType:(uuid),availableLabTestsByCategory:(category:" + conceptRep + ",labTests:" + conceptRep + "),orderStatusOptions:(status,display),fulfillerStatusOptions:(status,display),orderFulfillmentStatusOptions:(status,display)," + PihAppsSpecimenCollection.getConfigRep() + ",resultsDateQuestion:(uuid,datatype:(name)),reasonTestNotPerformedQuestion:(uuid,datatype:(name),answers:(uuid,display)),collectResultComments,requireResultValidation,defaultOrderedFromLookbackDays)";
     const pihAppsConfigRep = "dateFormat,dateTimeFormat,primaryIdentifierType:(uuid),labOrderConfig:" + labOrderConfigRep;
 
-    moment.locale(window.sessionContext?.locale ?? 'en');
+    PihAppsDateUtils.setMomentLocale(moment, window.sessionContext?.locale);
 
     const pagingDataTable = new PagingDataTable(jq);
     const patientPagingDataTable = new PagingDataTable(jq);

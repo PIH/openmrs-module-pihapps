@@ -13,7 +13,7 @@
         { label: "${ ui.message("emr.task.accountManagement.label")}" }
     ];
 
-	moment.locale(window.sessionContext?.locale ?? 'en');
+	PihAppsDateUtils.setMomentLocale(moment, window.sessionContext?.locale);
 
 	const pagingDataTable = new PagingDataTable(jq);
 

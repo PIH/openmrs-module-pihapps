@@ -14,7 +14,7 @@
     function initializeLabTrends({ patientUuid, obs, pihAppsConfig, onCloseFunction }) {
 
         // Initialize core variables
-        moment.locale(window.sessionContext?.locale ?? 'en');
+        PihAppsDateUtils.setMomentLocale(moment, window.sessionContext?.locale);
         const dateUtils = new PihAppsDateUtils(moment, pihAppsConfig.dateFormat, pihAppsConfig.dateTimeFormat);
         const patientUtils = new PihAppsPatientUtils(jq);
         const parentElementId = '${id}';

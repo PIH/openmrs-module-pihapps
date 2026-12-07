@@ -9,6 +9,18 @@ class PihAppsDateUtils {
         this.dateTimeFormat = dateTimeFormat ?? "DD-MMM-YYYY HH:mm";
     }
 
+    /**
+     * Sets the global moment locale, falling back if moment has no locale matching the given locale:
+     * Haitian Creole ('ht') falls back to 'fr', and anything else to 'en'.
+     * Needed because moment-with-locales leaves the last locale it defines (zh-tw) as the global locale, and
+     * moment.locale(unsupportedLocale) leaves the global locale unchanged.
+     */
+    static setMomentLocale(moment, locale) {
+        locale = locale ?? 'en';
+        const fallbacks = locale.toLowerCase().startsWith('ht') ? ['fr', 'en'] : ['en'];
+        return moment.locale([locale, ...fallbacks]);
+    }
+
     hasTime(dateStr) {
         const m = this.moment(dateStr);
         return (m.hour() !== 0 || m.minute() !== 0 || m.second() !== 0 || m.millisecond() !== 0);

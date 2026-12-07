@@ -96,7 +96,7 @@ ${ ui.includeFragment("coreapps", "patientHeader", [ patient: patient.patient ])
     const openEncounterEdit = () => openSection("#edit-specimen-encounter-section");
     const closeEncounterEdit = () => closeSection("#edit-specimen-encounter-section");
 
-    moment.locale(window.sessionContext?.locale ?? 'en');
+    PihAppsDateUtils.setMomentLocale(moment, window.sessionContext?.locale);
 
     const pagingDataTable = new PagingDataTable(jq);
 
