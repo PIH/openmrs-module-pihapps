@@ -1,4 +1,5 @@
 import { test, expect, withValidation } from '../fixtures/test';
+import { numberText } from '../numbers';
 import { Page } from '@playwright/test';
 import { Rest, Collected, collectedOrders, enterViaRest, validateViaRest, flatten, must } from '../rest';
 import { Instance, Creds } from '../site';
@@ -94,7 +95,7 @@ test.describe('C–E. Validation on', () => {
     await page.goto('pihapps/labs/patientLabResults.page?patient=' + c.patient.uuid);
     await page.waitForLoadState('networkidle');
     await expect(page.locator('#results-table')).toBeVisible();
-    await expect(page.locator('#results-table')).not.toContainText(inst.numeric.values[1]);
+    await expect(page.locator('#results-table')).not.toContainText(numberText(inst.numeric.values[1]));
     await shot(page, 'patient-results-without-submitted');
     // What the results page and the trends chart ask for
     const shown = await rest.labResults(c.patient.uuid, ['FINAL', 'AMENDED']);
@@ -121,7 +122,7 @@ test.describe('C–E. Validation on', () => {
     expect(o.labResultValidation?.eventType).toBe('RESULTS_SUBMITTED');
     const obs = await resultObs(rest, c, inst.numeric.uuid);
     expect(obs).toHaveLength(1);
-    expect(obs[0].display).toContain(inst.numeric.values[3]);
+    expect(obs[0].display).toMatch(numberText(inst.numeric.values[3]));
     expect(obs[0].status).toBe('PRELIMINARY');
     expect((await rest.events(order.uuid)).map(e => e.eventType), 'no second RESULTS_SUBMITTED').toEqual(['RESULTS_SUBMITTED']);
 
@@ -157,8 +158,8 @@ test.describe('C–E. Validation on', () => {
 
     const clin = await as(inst.users.clinician);
     await clin.goto('pihapps/labs/patientLabResults.page?patient=' + c.patient.uuid);
-    await expect(clin.locator('#results-table')).toContainText(inst.numeric.normal);
-    await expect(clin.locator('#results-table')).toContainText(inst.numeric2.normal);
+    await expect(clin.locator('#results-table')).toContainText(numberText(inst.numeric.normal));
+    await expect(clin.locator('#results-table')).toContainText(numberText(inst.numeric2.normal));
     await shot(clin, 'clinician-sees-validated');
   });
 
@@ -442,7 +443,7 @@ test.describe('C–E. Validation on', () => {
     const after = await resultObs(rest, c, inst.numeric.uuid);
     expect(after).toHaveLength(1);
     expect(after[0].status).toBe('AMENDED');
-    expect(after[0].display).toContain(amended);
+    expect(after[0].display).toMatch(numberText(amended));
     expect(after[0].previousVersion?.uuid).toBe(before.uuid);
     expect((await rest.events(order.uuid)).map(e => e.eventType)).toEqual(['RESULTS_SUBMITTED', 'RESULTS_VALIDATED', 'RESULTS_AMENDED']);
 

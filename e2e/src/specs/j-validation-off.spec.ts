@@ -1,4 +1,5 @@
 import { test, expect, withValidation } from '../fixtures/test';
+import { numberText } from '../numbers';
 import { collectedOrders, enterViaRest, must } from '../rest';
 import { openOrderList, openSingleForm, singleStatusLabels, openLabId, orderRow } from '../pages';
 
@@ -50,7 +51,7 @@ test.describe('J. Validation off: nothing of validation shows', () => {
     // The patient lab results page shows all results, the preliminary one left from validation too
     for (const [c, value] of [[returned, inst.numeric.values[1]], [done, inst.numeric2.normal]] as const) {
       await page.goto('pihapps/labs/patientLabResults.page?patient=' + c.patient.uuid);
-      await expect(page.locator('#results-table')).toContainText(value);
+      await expect(page.locator('#results-table')).toContainText(numberText(value));
     }
     await shot(page, 'patient-results');
   });
