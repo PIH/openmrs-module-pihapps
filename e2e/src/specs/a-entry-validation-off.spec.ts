@@ -1,5 +1,4 @@
 import { test, expect, withValidation } from '../fixtures/test';
-import { numberText } from '../numbers';
 import { collectedOrders, flatten } from '../rest';
 import {
   openOrderList, openSingleForm, singleStatus, singleStatusLabels, singleSave, singleForm, resultRow, fillResult,
@@ -70,14 +69,14 @@ test.describe('A. Results entry, validation off', () => {
     const results = flatten(await rest.encounterObs(c.specimen)).filter(x => x.obs.concept.uuid === inst.numeric.uuid);
     expect(results).toHaveLength(1);
     expect(results[0].obs.status).toBe('FINAL');
-    expect(results[0].obs.display).toMatch(numberText(inst.numeric.normal));
+    expect(results[0].obs.value).toBe(Number(inst.numeric.normal));
 
     await openOrderList(page, { statuses: ['COMPLETED_FULFILLMENT'], labId: c.labId });
     await expect(page.locator('#orders-table tbody tr').first()).toContainText(/Completed|Reported/);   // SL labels the completed status "Reported"
     await shot(page, 'order-list-completed');
 
     await page.goto('pihapps/labs/patientLabResults.page?patient=' + c.patient.uuid);
-    await expect(page.locator('#results-table')).toContainText(numberText(inst.numeric.normal));
+    await expect(page.locator('#results-table')).toContainText(inst.numeric.normal);
     await shot(page, 'patient-lab-results');
   });
 
@@ -185,7 +184,7 @@ test.describe('A. Results entry, validation off', () => {
 
     const second = await check();
     const edited = second.group.groupMembers.find((g: any) => g.concept.uuid === m2.uuid);
-    expect(edited.display).toMatch(numberText(m2.value2));
+    expect(edited.value).toBe(Number(m2.value2));
     expect(edited.previousVersion, 'the edited result replaces the old one').not.toBeNull();
     const old = await rest.obs(edited.previousVersion.uuid);
     expect(old.voided).toBe(true);
