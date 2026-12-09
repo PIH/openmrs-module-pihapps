@@ -174,11 +174,11 @@ export class Rest extends RestClient {
 
   /** The top-level obs of an encounter, with four levels of members (a culture's antibiotic results are at level 4). */
   async encounterObs(encounter: string): Promise<any[]> {
-    const leaf = 'uuid,display,concept:(uuid),status';
+    const leaf = 'uuid,display,concept:(uuid),status,value';
     const lvl4 = leaf + ',groupMembers:(' + leaf + ')';
     const lvl3 = leaf + ',previousVersion:(uuid),groupMembers:(' + lvl4 + ')';
     const lvl2 = leaf + ',order:(uuid),previousVersion:(uuid),groupMembers:(' + lvl3 + ')';
-    const v = 'custom:(obs:(uuid,display,concept:(uuid),order:(uuid),status,voided,previousVersion:(uuid),groupMembers:(' + lvl2 + ')))';
+    const v = 'custom:(obs:(uuid,display,value,concept:(uuid),order:(uuid),status,voided,previousVersion:(uuid),groupMembers:(' + lvl2 + ')))';
     return (await this.get('encounter/' + encounter + '?v=' + v)).obs;
   }
 

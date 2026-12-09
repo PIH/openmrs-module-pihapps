@@ -69,7 +69,7 @@ test.describe('A. Results entry, validation off', () => {
     const results = flatten(await rest.encounterObs(c.specimen)).filter(x => x.obs.concept.uuid === inst.numeric.uuid);
     expect(results).toHaveLength(1);
     expect(results[0].obs.status).toBe('FINAL');
-    expect(results[0].obs.display).toContain(inst.numeric.normal);
+    expect(results[0].obs.value).toBe(Number(inst.numeric.normal));
 
     await openOrderList(page, { statuses: ['COMPLETED_FULFILLMENT'], labId: c.labId });
     await expect(page.locator('#orders-table tbody tr').first()).toContainText(/Completed|Reported/);   // SL labels the completed status "Reported"
@@ -184,7 +184,7 @@ test.describe('A. Results entry, validation off', () => {
 
     const second = await check();
     const edited = second.group.groupMembers.find((g: any) => g.concept.uuid === m2.uuid);
-    expect(edited.display).toContain(m2.value2);
+    expect(edited.value).toBe(Number(m2.value2));
     expect(edited.previousVersion, 'the edited result replaces the old one').not.toBeNull();
     const old = await rest.obs(edited.previousVersion.uuid);
     expect(old.voided).toBe(true);

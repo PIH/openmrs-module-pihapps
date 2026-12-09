@@ -121,7 +121,7 @@ test.describe('C–E. Validation on', () => {
     expect(o.labResultValidation?.eventType).toBe('RESULTS_SUBMITTED');
     const obs = await resultObs(rest, c, inst.numeric.uuid);
     expect(obs).toHaveLength(1);
-    expect(obs[0].display).toContain(inst.numeric.values[3]);
+    expect(obs[0].value).toBe(Number(inst.numeric.values[3]));
     expect(obs[0].status).toBe('PRELIMINARY');
     expect((await rest.events(order.uuid)).map(e => e.eventType), 'no second RESULTS_SUBMITTED').toEqual(['RESULTS_SUBMITTED']);
 
@@ -442,7 +442,7 @@ test.describe('C–E. Validation on', () => {
     const after = await resultObs(rest, c, inst.numeric.uuid);
     expect(after).toHaveLength(1);
     expect(after[0].status).toBe('AMENDED');
-    expect(after[0].display).toContain(amended);
+    expect(after[0].value).toBe(Number(amended));
     expect(after[0].previousVersion?.uuid).toBe(before.uuid);
     expect((await rest.events(order.uuid)).map(e => e.eventType)).toEqual(['RESULTS_SUBMITTED', 'RESULTS_VALIDATED', 'RESULTS_AMENDED']);
 
