@@ -31,15 +31,14 @@ ${ ui.includeFragment("coreapps", "patientHeader", [ patient: patient.patient ])
                 confirm: function() {
 
                     const discontinueReason = jq("#discontinue-reason-field").val();
-                    const discontinueDate = moment().format('YYYY-MM-DDTHH:mm:ss.SSS');
                     const orderer = '${sessionContext.currentProvider.uuid}';
                     const rep = 'custom:(labOrderConfig:(labOrderEncounterType:(uuid),labOrderEncounterRole:(uuid),labTestOrderType:(uuid),defaultCareSetting:(uuid)))'
                     jq.get(openmrsContextPath + "/ws/rest/v1/pihapps/config?v=" + rep, function(pihAppsConfig) {
                         const labOrderConfig = pihAppsConfig.labOrderConfig;
+                        // No encounterDatetime or dateActivated: the server dates the cancellation at its own current time
                         const encounterPayload = {
                             patient: patientUuid,
                             encounterType: labOrderConfig.labOrderEncounterType,
-                            encounterDatetime: discontinueDate,
                             location: '${sessionContext.sessionLocation.uuid}',
                             encounterProviders: [ { encounterRole: labOrderConfig.labOrderEncounterRole, provider: orderer } ],
                             orders: [
@@ -54,7 +53,6 @@ ${ ui.includeFragment("coreapps", "patientHeader", [ patient: patient.patient ])
                                     urgency: 'ROUTINE',
                                     orderReasonNonCoded: discontinueReason,
                                     careSetting: careSettingUuid,
-                                    dateActivated: discontinueDate,
                                 }
                             ]
                         };
